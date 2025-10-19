@@ -1,0 +1,183 @@
+import json
+import os # We use 'os' to check if the file exists
+
+# --- Configuration ---
+INVENTORY_FILE = "retail_inventory.json"
+
+# 1. DATA STRUCTURE
+# This list will hold all your products. It starts empty and gets loaded from the file.
+inventory = []
+
+
+# 2. FILE HANDLING FUNCTIONS
+
+def load_inventory_from_file():
+    """Loads inventory data from the JSON file if it exists, otherwise initializes a sample."""
+    global inventory
+    
+    if os.path.exists(INVENTORY_FILE):
+        try:
+            with open(INVENTORY_FILE, 'r') as file:
+                inventory = json.load(file)
+            print(f"✅ Inventory successfully loaded from {INVENTORY_FILE}.")
+        except Exception as e:
+            print(f"⚠️ Error loading inventory file: {e}. Starting with an empty inventory.")
+            inventory = []
+    else:
+        # Initial sample data if the file doesn't exist yet
+        print(f"File '{INVENTORY_FILE}' not found. Initializing with sample data.")
+        inventory = [
+            {"sku": "P001", "name": "Blue T-Shirt", "quantity": 15, "price": 19.99},
+            {"sku": "P002", "name": "Black Jeans (Size 32)", "quantity": 8, "price": 45.50},
+            {"sku": "P003", "name": "Leather Wallet", "quantity": 22, "price": 29.00}
+        ]
+
+def save_inventory_to_file():
+    """Saves the current inventory list to the JSON file."""
+    try:
+        # 'w' means write mode, which overwrites the file. 
+        # indent=4 makes the JSON file nicely formatted and readable.
+        with open(INVENTORY_FILE, 'w') as file:
+            json.dump(inventory, file, indent=4)
+        print(f"💾 Inventory successfully saved to {INVENTORY_FILE}.")
+    except Exception as e:
+        print(f"❌ Critical Error: Could not save inventory to file! {e}")
+
+
+# 3. CORE FUNCTIONS (Slightly modified to call save after changes)
+
+def display_inventory():
+    """Prints the current inventory in a clear, formatted table."""
+    print("\n--- Current Inventory ---")
+    if not inventory:
+        print("Inventory is currently empty.")
+        return
+
+    # Print the header
+    header = f"{'SKU':<8} {'Product Name':<30} {'Qty':<5} {'Price':<10}"
+    print("-" * len(header))
+    print(header)
+    print("-" * len(header))
+
+    # Print each item
+    for item in inventory:
+        line = f"{item['sku']:<8} {item['name']:<30} {item['quantity']:<5} ${item['price']:<9.2f}"
+        print(line)
+    print("-" * len(header))
+
+def add_new_item():
+    """Prompts the user for details and adds a new product to the inventory."""
+    print("\n--- Add New Product ---")
+    name = input("Enter product name: ").strip()
+    sku = input("Enter unique SKU/ID (e.g., P004): ").upper().strip()
+
+    if any(item['sku'] == sku for item in inventory):
+        print("Error: An item with that SKU already exists. Please choose a unique ID.")
+        return
+
+    try:
+        quantity = int(input("Enter initial quantity (e.g., 10): "))
+        price = float(input("Enter price (e.g., 25.50): "))
+    except ValueError:
+        print("Error: Quantity must be a whole number, and price must be a number.")
+        return
+
+    new_item = {
+        "sku": sku,
+        "name": name,
+        "quantity": quantity,
+        "price": price
+    }
+    inventory.append(new_item)
+    print(f"\nSUCCESS: Added '{name}' (SKU: {sku}) to inventory.")
+    # CALL SAVE FUNCTION AFTER CHANGE
+    save_inventory_to_file() 
+
+def update_stock():
+    """Allows the user to find an item by SKU and adjust its stock quantity."""
+    print("\n--- Update Stock Quantity ---")
+    sku_to_find = input("Enter SKU of item to update: ").upper().strip()
+    
+    found_item = None
+    for item in inventory:
+        if item['sku'] == sku_to_find:
+            found_item = item
+            break
+            
+    if found_item:
+        print(f"Current Stock for {found_item['name']} ({found_item['sku']}): {found_item['quantity']}")
+        try:
+            adjustment = int(input("Enter stock adjustment (e.g., +5 to add, -2 to sell): "))
+            
+            new_quantity = found_item['quantity'] + adjustment
+            
+            if new_quantity < 0:
+                print("Warning: Cannot go below zero stock. Update cancelled.")
+            else:
+                found_item['quantity'] = new_quantity
+                print(f"\nSUCCESS: Stock for {found_item['name']} is now {found_item['quantity']}.")
+                # CALL SAVE FUNCTION AFTER CHANGE
+                save_inventory_to_file() 
+                
+        except ValueError:
+            print("Error: Adjustment must be a whole number.")
+    else:
+        print(f"Error: Item with SKU '{sku_to_find}' not found.")
+
+def lookup_item():
+    """Allows the user to search for an item by SKU or partial name. (No save needed here)"""
+    print("\n--- Product Lookup ---")
+    search_term = input("Enter SKU or part of the product name: ").lower().strip()
+    
+    results = []
+    for item in inventory:
+        if search_term in item['sku'].lower() or search_term in item['name'].lower():
+            results.append(item)
+            
+    if results:
+        print(f"\nFound {len(results)} matching item(s):")
+        for item in results:
+            print(f"- {item['name']} (SKU: {item['sku']}) | Stock: {item['quantity']} | Price: ${item['price']:.2f}")
+    else:
+        print("No products found matching that search term.")
+
+
+# 4. MAIN MENU LOOP
+
+def main_menu():
+    """The main loop that runs the application and displays the menu."""
+    # Load data at the very start of the app
+    load_inventory_from_file() 
+    
+    while True:
+        print("\n==================================")
+        print("     Retail Inventory Manager")
+        print("==================================")
+        print("1. View Full Inventory")
+        print("2. Add New Product")
+        print("3. Update Stock Quantity (Sell/Restock)")
+        print("4. Product Lookup/Search")
+        print("5. Exit Application")
+        
+        choice = input("Enter your choice (1-5): ")
+        
+        if choice == '1':
+            display_inventory()
+        elif choice == '2':
+            add_new_item()
+        elif choice == '3':
+            update_stock()
+        elif choice == '4':
+            lookup_item()
+        elif choice == '5':
+            # Save data one last time before exiting
+            save_inventory_to_file() 
+            print("\nThank you for using the Inventory Manager. Goodbye!")
+            break
+        else:
+            print("Invalid choice. Please enter a number between 1 and 5.")
+
+# Run the main function when the script starts
+if __name__ == "__main__":
+    main_menu()
+
